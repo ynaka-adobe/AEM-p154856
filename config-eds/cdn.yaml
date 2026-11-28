@@ -3,6 +3,28 @@
 kind: "CDN"
 version: "1"
 data:
+  trafficFilters:
+    rules:
+      - name: limit-guides-answer-per-ip
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
+            - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
+        rateLimit:
+          limit: 10
+          window: 10
+          count: all
+          penalty: 60
+          groupBy:
+            - { reqProperty: clientIp }
+        action: block
+      - name: limit-guides-answer-total
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
+            - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
+        rateLimit: { limit: 10, window: 10, count: all, penalty: 60 }
+        action: block
   # Purge API token support (PR #7) was removed: the pipeline secret
   # 'CDN_PURGEKEY_101026' it referenced was never registered in Cloud
   # Manager, so every config-eds deploy since has failed. Re-add this
@@ -859,6 +881,16 @@ data:
           - { type: unset, reqHeader: x-suresmile-profile-host }
           - { type: unset, reqHeader: x-suresmile-profile-ip }
           - { type: unset, reqHeader: x-suresmile-profile-country }
+          - { type: unset, reqHeader: x-guides-answer-host }
+      - name: set-guides-answer-host
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
+            - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
+        actions:
+          - type: set
+            reqHeader: x-guides-answer-host
+            value: { reqProperty: domain }
       - name: set-visitor-profile-metadata
         when: { reqProperty: originalPath, equals: "/api/visitor-profile" }
         actions:

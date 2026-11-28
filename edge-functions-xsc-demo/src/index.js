@@ -12,6 +12,7 @@
  * shared with every other site/function in this program.
  */
 import { ConfigStore } from 'fastly:config-store';
+import { Backend } from 'fastly:backend';
 import { CacheOverride } from 'fastly:cache-override';
 import { getGeolocationForIpAddress } from 'fastly:geolocation';
 import { SecretStoreManager } from './lib/config.js';
@@ -28,6 +29,7 @@ import {
 import { describeAttribute, evaluatePolicy, subjectAttributes } from './abac.js';
 import { authRouteAllowed, siteForRequest, useDefaultSiteOkta } from './sites.js';
 import { codeCacheControl } from './cache-rules.js';
+import { ANSWER_PATH, handleGuidesAnswer } from './guides-answer.js';
 import { callerAddress, describeVisitor } from './geo.js';
 import {
   API_PREFIX, authorize, checkWrite, clientId, matchApi, userId,
@@ -308,6 +310,21 @@ export async function handleRequest(request, client) {
     }
     if (url.pathname.startsWith('/auth/')) return await handleAuthRoute(request, env, url);
     if (url.pathname.startsWith(`${API_PREFIX}/`)) return await handleApi(request, env, url);
+    if (url.pathname === ANSWER_PATH && request.headers.get('x-guides-answer-host') === 'xsc-demo.ynaka-adobe.com') {
+      const key = await optionalSecret('XSC_GUIDES_ANSWER_API_KEY');
+      const backend = new Backend({
+        name: 'guides-answer',
+        target: 'guidesai.adobe.io',
+        hostOverride: 'guidesai.adobe.io',
+        useSSL: true,
+        sniHostname: 'guidesai.adobe.io',
+        certificateHostname: 'guidesai.adobe.io',
+        connectTimeout: 3000,
+        firstByteTimeout: 45000,
+        betweenBytesTimeout: 5000,
+      });
+      return await handleGuidesAnswer(request, key, { backend, cacheOverride: new CacheOverride('pass') });
+    }
     return await proxyWithCug(request, env, url);
   } catch (e) {
     console.error(`xsc-demo-cug error: ${e && e.message}`);

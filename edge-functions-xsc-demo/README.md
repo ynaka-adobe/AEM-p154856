@@ -72,6 +72,29 @@ The browser never sees the service URL or any AEM credential.
   secret the proxy answers 503; it does not forward unauthenticated.
 - The site switches from sample data to this API with page metadata `communications-api` = `/api/fmc`.
 
+### Guides Knowledge AI answer proxy
+
+Only `xsc-demo.ynaka-adobe.com` exposes `POST /api/guides-ai/answer`. Send JSON
+`{"question":"…","new_conversation":true}` for a new conversation or
+`{"question":"…","conversation_id":"…"}` for a follow-up. A successful response
+contains the upstream `answer`, `conversation_id`, and optional `final_document_list`;
+errors are non-2xx JSON. The browser does not receive the API key. Requests and
+responses are size-limited; the proxy returns 504 after 55 seconds.
+
+Provision `XSC_GUIDES_ANSWER_API_KEY` as a Cloud Manager secret with an approved
+server-side Answer API key for the intended Guides Knowledge AI domain before
+running the config pipeline. A missing declared secret can fail that pipeline for
+all sites. For sandbox programs without secret stores, set it in the gitignored
+`.env` before building; like other `XSC_*` fallback values it is embedded in the
+server package, which must be protected. Do not use the metadata HMAC secret.
+The CDN adds a trusted host marker and rate-limit rules: both the per-IP and total
+limits are 10 requests/second averaged over 10 seconds per CDN POP, with a
+60-second penalty. These are approximate spike controls, not authentication or a
+strict global usage quota; monitor usage and enforce any required provider quotas.
+Deploy the function and the `config-eds` pipeline together, then verify both an
+initial question and a follow-up on the public host. Neither deployment nor key
+provisioning is performed by this change.
+
 ## Attribute-based access (ABAC)
 
 The Groups column of the `closed-user-groups` sheet holds **attributes**, which

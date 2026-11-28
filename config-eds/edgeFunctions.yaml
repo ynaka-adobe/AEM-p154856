@@ -22,3 +22,5 @@ data:
       value: ${{XSC_OKTA_CLIENT_SECRET}}
     - key: XSC_SESSION_SECRET
       value: ${{XSC_SESSION_SECRET}}
+    - key: XSC_GUIDES_ANSWER_API_KEY
+      value: ${{XSC_GUIDES_ANSWER_API_KEY}}
