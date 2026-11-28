@@ -32,6 +32,7 @@ import { callerAddress, describeVisitor } from './geo.js';
 import {
   API_PREFIX, authorize, checkWrite, clientId, matchApi, userId,
 } from './api-rules.js';
+import { KAI_CACHE_CONTROL, KAI_PATH, kaiRequest } from './kai-rules.js';
 
 const CUG_REQUIRED_HEADER = 'x-aem-cug-required';
 const CUG_GROUPS_HEADER = 'x-aem-cug-groups';
@@ -250,9 +251,45 @@ async function handleApi(request, env, url) {
   }
 }
 
+/** /kai/suggestions: same-origin proxy to the fixed Guides Knowledge AI suggestions URL. */
+async function handleKaiSuggestions(request, url) {
+  const json = (status, body, cache = 'no-store') => new Response(JSON.stringify(body), {
+    status, headers: { 'content-type': 'application/json', 'cache-control': cache, vary: 'x-api-key' },
+  });
+  const checked = kaiRequest(request.method, url.searchParams, request.headers.get('x-api-key'));
+  if (!checked.ok) return json(checked.status, { error: checked.error });
+  try {
+    const upstream = await fetch(checked.url, {
+      method: 'GET',
+      headers: { 'x-api-key': checked.key, accept: 'application/json' },
+      cacheOverride: new CacheOverride('pass'),
+    });
+    const text = await upstream.text();
+    if (!upstream.ok) {
+      console.error(`kai suggestions upstream ${upstream.status}`);
+      const status = [401, 403, 429].includes(upstream.status) ? upstream.status : 502;
+      return json(status, { error: 'upstream error', status: upstream.status });
+    }
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch (e) {
+      return json(502, { error: 'invalid upstream response' });
+    }
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'cache-control': KAI_CACHE_CONTROL, vary: 'x-api-key' },
+    });
+  } catch (e) {
+    console.error(`kai suggestions upstream error: ${e && e.message}`);
+    return json(502, { error: 'upstream error' });
+  }
+}
+
 export async function handleRequest(request, client) {
   const url = new URL(request.url);
   try {
+    if (url.pathname === KAI_PATH) return await handleKaiSuggestions(request, url);
     const env = await loadEnv();
     env.CLIENT_ADDRESS = client && client.address;
     const match = siteForRequest(request, url);

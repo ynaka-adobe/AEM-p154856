@@ -138,6 +138,17 @@ Sandbox programs have no config or secret stores, so the function falls back to:
 These values are embedded in the deployed package. Store values still take
 priority when the stores exist.
 
+## Knowledge AI suggestions proxy (`/kai/suggestions`)
+
+On every host routed here (e.g. hitachienergy, xsc-demo), `GET /kai/suggestions?limit=N`
+forwards to `https://guidesai.adobe.io/flameback/api/v1/suggested-questions?limit=N` (the only
+upstream; `limit` defaults to 5, max 10; other parameters are dropped), passing the request's
+`x-api-key` header (the public Guides chat widget key). The upstream sends no CORS headers, so
+pages call this same-origin route instead. It returns the upstream JSON
+(`{ suggestions: [{ query_id, question, hit_count }], source }`) with `Cache-Control: public, max-age=300`.
+Errors are JSON `{ error }`: 401 missing key, 400 bad key/limit, 405 non-GET, 401/403/429
+passed through from upstream, otherwise 502. No session is required.
+
 ## Dynamic Media secure delivery (`/auth/dm-token`)
 
 `GET /auth/dm-token` returns `{ token: "sd:…", expiryTime, delivery, groups }`
