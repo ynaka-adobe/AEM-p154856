@@ -29,5 +29,9 @@ class GuidesAnswerCdnTest < Minitest::Test
       ], rule.fetch('when').fetch('allOf')
       assert_equal 'block', rule.fetch('action')
     end
+    assert_equal [{ 'reqProperty' => 'clientIp' }],
+                 rules.find { |item| item['name'] == 'limit-guides-answer-per-ip' }.fetch('rateLimit').fetch('groupBy')
+    assert_equal [{ 'reqProperty' => 'domain' }],
+                 rules.find { |item| item['name'] == 'limit-guides-answer-total' }.fetch('rateLimit').fetch('groupBy')
   end
 end

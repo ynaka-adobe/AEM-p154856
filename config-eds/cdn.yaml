@@ -23,7 +23,13 @@ data:
           allOf:
             - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
             - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
-        rateLimit: { limit: 10, window: 10, count: all, penalty: 60 }
+        rateLimit:
+          limit: 10
+          window: 10
+          count: all
+          penalty: 60
+          groupBy:
+            - { reqProperty: domain }
         action: block
   # Purge API token support (PR #7) was removed: the pipeline secret
   # 'CDN_PURGEKEY_101026' it referenced was never registered in Cloud
