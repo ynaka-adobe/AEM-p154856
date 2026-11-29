@@ -881,16 +881,6 @@ data:
           - { type: unset, reqHeader: x-suresmile-profile-host }
           - { type: unset, reqHeader: x-suresmile-profile-ip }
           - { type: unset, reqHeader: x-suresmile-profile-country }
-          - { type: unset, reqHeader: x-guides-answer-host }
-      - name: set-guides-answer-host
-        when:
-          allOf:
-            - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
-            - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
-        actions:
-          - type: set
-            reqHeader: x-guides-answer-host
-            value: { reqProperty: domain }
       - name: set-visitor-profile-metadata
         when: { reqProperty: originalPath, equals: "/api/visitor-profile" }
         actions:
@@ -903,6 +893,19 @@ data:
           - type: set
             reqHeader: x-visitor-profile-country
             value: { reqProperty: clientCountry }
+      - name: strip-guides-answer-host
+        when: "*"
+        actions:
+          - { type: unset, reqHeader: x-guides-answer-host }
+      - name: set-guides-answer-host
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "xsc-demo.ynaka-adobe.com" }
+            - { reqProperty: originalPath, equals: "/api/guides-ai/answer" }
+        actions:
+          - type: set
+            reqHeader: x-guides-answer-host
+            value: { reqProperty: domain }
       - name: serve-chevron-html-pages
         when:
           allOf:
