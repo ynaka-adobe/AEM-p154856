@@ -127,6 +127,9 @@ class VisitorProfileCdnTest < Minitest::Test
     original = YAML.safe_load(yaml)
     original.fetch('data').fetch('functions').reject! { |function| function['name'] == 'dupont-persona' }
     original.fetch('data').fetch('functions').find { |function| function['name'] == 'suresmile-visitor-profile' }['name'] = 'visitor-profile'
+    original.fetch('data').fetch('secrets') << {
+      'key' => 'XSC_GUIDES_ANSWER_API_KEY', 'value' => '${{XSC_GUIDES_ANSWER_API_KEY}}'
+    }
     assert_equal original, current
   end
 
