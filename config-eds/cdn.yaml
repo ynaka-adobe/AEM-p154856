@@ -160,6 +160,22 @@ data:
           type: selectOrigin
           originName: parker-eds
           skipCache: true
+      # Public inventory data only; Winnebago pages remain on their own EDS site.
+      - name: route-winnebago-inventory-data
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+            - anyOf:
+                - { reqProperty: originalPath, equals: "/winnebago/inventory/index.json" }
+                - { reqProperty: originalPath, matches: "^/winnebago/inventory/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.json$" }
+                - { reqProperty: originalPath, matches: "^/winnebago/inventory/media_[a-f0-9]{40}\\.(jpg|jpeg|png|webp)$" }
+            - { reqProperty: method, in: ["GET", "HEAD"] }
+        action:
+          type: selectOrigin
+          originName: winnebago-catalog-data
+          skipCache: true
+          headers:
+            X-Forwarded-Host: winnebago.xsc.demo.adobe.com
       - name: route-chevron-edge-commerce-pilot
         when:
           allOf:
@@ -721,6 +737,11 @@ data:
         forwardHost: false
         forwardCookie: true
         forwardAuthorization: true
+      - name: winnebago-catalog-data
+        domain: main--parker--ynaka-adobe.aem.network
+        forwardHost: false
+        forwardCookie: false
+        forwardAuthorization: false
       - name: chevron-edge-commerce-pilot
         domain: main--chevronlubricants--ynaka-adobe.aem.network
         forwardHost: false
@@ -976,6 +997,19 @@ data:
             replacement: ""
   responseTransformations:
     rules:
+      - name: no-store-winnebago-inventory-data
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+            - anyOf:
+                - { reqProperty: originalPath, equals: "/winnebago/inventory/index.json" }
+                - { reqProperty: originalPath, matches: "^/winnebago/inventory/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.json$" }
+                - { reqProperty: originalPath, matches: "^/winnebago/inventory/media_[a-f0-9]{40}\\.(jpg|jpeg|png|webp)$" }
+            - { reqProperty: method, in: ["GET", "HEAD"] }
+        actions:
+          - { type: set, respHeader: Cache-Control, value: "no-store" }
+          - { type: set, respHeader: Surrogate-Control, value: "no-store" }
+          - { type: set, respHeader: CDN-Cache-Control, value: "no-store" }
       - name: no-store-suresmile-root
         # The / -> /en-us/ redirect from redirects.json is a 301 cached for 2 hours by
         # browsers, which hides the language rules above on repeat visits.

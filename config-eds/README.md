@@ -5,6 +5,130 @@ configuration pipeline**, automatically triggered by commits to `main` in
 this program. `/config` is for the separate AEM environment
 configuration pipeline; it is not the EDS configuration source.
 
+## Winnebago inventory data proxy
+
+Only `GET` or `HEAD` on `winnebago.xsc.demo.adobe.com` for these data paths
+selects the public catalog:
+
+| Path | Response |
+| --- | --- |
+| `/winnebago/inventory/index.json` | Paginated inventory sheet |
+| `/winnebago/inventory/{Rollick_ID}.json` | Vehicle catalog object; ID must be a lowercase UUID |
+| `/winnebago/inventory/media_{hash}.{ext}` | Catalog image; hash is 40 lowercase hex digits; ext is jpg, jpeg, png or webp |
+
+The rule selects `main--parker--ynaka-adobe.aem.network` over HTTPS with the
+same path and query string. The dedicated origin uses that backend domain
+for Host, TLS SNI and certificate validation, explicitly strips browser
+Cookie and Authorization, and fixes `X-Forwarded-Host` to
+`winnebago.xsc.demo.adobe.com` rather than accepting a caller-supplied value.
+No browser catalog token, write API, edge function, new variable or secret
+is involved. The existing Parker origin and its forwarding settings are
+unchanged.
+
+Winnebago HTML, CSS, JS and authored content retain the existing Cloud Manager
+domain mapping to `main--winnebago--ynaka-adobe.aem.page`. In particular,
+`/inventory`, `/inventory/{id}`, and extensionless
+`/winnebago/inventory/{id}` are not selected by this rule. Other domains,
+methods, catalog paths and assets retain their existing routing. Unmatched
+methods fall through; this rule does not itself generate a 405.
+
+### Public data contract
+
+The index is a sheet object with `:type`, `total`, `offset`, `limit`,
+`columns`, and `data`. Pagination uses `?offset=1&limit=1`, not a page number.
+The response `limit` is the returned row count: at `offset=66&limit=1`,
+the observed response was 200 with `offset: 66`, `limit: 0`, and `data: []`.
+Rows expose `sku`, `path`, `title`, `brand`, `image`, `price`,
+`currency`, `condition`, `catalog`, `model`, `floorplan`, `year`, `dealer`,
+and `lastModified`; `image` and `description` can be absent. Descriptions
+can contain untrusted HTML.
+Prices are strings and currencies can differ (USD and CAD were observed).
+Do not inject descriptions into HTML without sanitization or combine
+prices across currencies.
+
+On December 4, 2026 UTC, the public origin returned 66 Winnebago rows and
+correct offset/limit pages without authentication, also with the fixed
+forwarded host. The last row was available at `?offset=65&limit=1`.
+Treat these counts as a verification snapshot, not a hard-coded UI limit.
+Frontend consumers should check the HTTP status and JSON content type,
+validate the sheet, and surface errors instead of showing an empty inventory.
+Vehicle data is available at `row.path + '.json'`, for example
+`/winnebago/inventory/003ba944-9c5e-4958-91b3-2a7f134d25b8.json`.
+This is the actual catalog object, not rendered page JSON: it contains `sku`,
+`path`, `name` (not the index's `title`), `brand`, `itemCondition`,
+`price: { final, currency }`, `images: [{ url }]`, and `custom` inventory,
+source and dealer-inquiry metadata. Use its catalog `images` for product
+media rather than the original external feed image links in source metadata.
+Resolve relative images against the product JSON or index URL, never the
+frontend page URL. An example verified image path is
+`/winnebago/inventory/media_dc0c2b4d82d5379f3860089a7b1f4e85eb2b58c4.jpg`.
+There is no rewrite from frontend HTML `/inventory/{id}` to a catalog object;
+frontend integration is separate work.
+
+The importer repaired the upstream mapping for JSON/media during this
+investigation; they initially returned 404 despite existing public catalog
+records. The repaired `aem.network` vehicle URL was independently verified
+as 200 `application/json`, and jpg/jpeg/png/webp media as 200 images, with no
+Authorization and the intended fixed forwarded host. Extensionless vehicle
+HTML remains upstream 404 by design. This CDN configuration does not modify
+that upstream mapping or enable catalog writes.
+
+The proxy skips managed CDN caching. Response transformations set
+`Cache-Control`, `Surrogate-Control`, and `CDN-Cache-Control` to `no-store`
+for all selected GET/HEAD data and image requests, including errors.
+Origin statuses and bodies remain unchanged. This overrides origin browser
+TTLs (observed: 7200 seconds for JSON, 30 days for content-hashed images)
+at the proxy, but does **not** invalidate upstream catalog caches (observed
+JSON CDN TTL: 300 seconds), trigger imports, or guarantee live dealer stock,
+current prices or availability.
+
+### Deployment and verification
+
+1. Obtain the specific merge/deployment decision before making the change
+   available on `main`: the existing Edge Delivery configuration pipeline
+   automatically runs for main commits. In Cloud Manager program `154856`,
+   confirm the existing pipeline still tracks `ynaka-adobe/AEM-p154856`,
+   branch `main`, source directory `/config-eds`, and covers the
+   `winnebago.xsc.demo.adobe.com` domain mapping. The pipeline ID/name and
+   live mapping were not inspected by this local change; do not guess them,
+   repoint the shared pipeline, or use the full-stack `/config` pipeline.
+2. No new Cloud Manager variables or secrets are needed. Preserve the existing
+   `edgeFunctions.yaml` declarations and its pipeline secret references:
+   `XSC_OKTA_CLIENT_SECRET`, `XSC_SESSION_SECRET`, and
+   `XSC_GUIDES_ANSWER_API_KEY`. Their values are unrelated to this public
+   proxy and must not be copied into CDN headers or the frontend.
+3. After the approved source update, observe the existing configuration
+   pipeline (or run that same pipeline manually if required) and require a
+   successful validation/deployment. A local test, edge-function upload or
+   working upstream URL does not activate CDN configuration.
+4. Compare the public CDN and origin below for 200, `application/json`, equal
+   row SKUs and pagination. Repeat with `offset=0`, `offset=65`, HEAD,
+   and an out-of-range offset. Also check the example vehicle JSON for its
+   matching SKU and `custom.catalog === 'winnebago'`, resolve an image and
+   require its image content type, and verify a nonexistent UUID returns
+   the upstream 404 rather than a 200 fallback. Check CDN GET/HEAD responses
+   for `no-store`;
+   surrogate headers may be consumed by intermediate caches. A 404 HTML
+   response is not a successful data proxy. Verify `/`, `/inventory`,
+   an existing authored page, CSS/JS and the existing Parker products,
+   Chevron products and SureSmile API still have their prior behavior.
+
+```sh
+ruby test/cdn/winnebago-proxy.test.rb
+curl --fail-with-body -sS -D - \
+  'https://winnebago.xsc.demo.adobe.com/winnebago/inventory/index.json?offset=1&limit=1'
+curl --fail-with-body -sS -D - \
+  -H 'X-Forwarded-Host: winnebago.xsc.demo.adobe.com' \
+  'https://main--parker--ynaka-adobe.aem.network/winnebago/inventory/index.json?offset=1&limit=1'
+```
+
+**Local versus live:** before deployment, the Winnebago CDN homepage returned
+200 HTML and scripts/styles returned 200, but `/inventory` returned 404 HTML
+and its data URL returned 404 text/plain while the upstream index returned
+200 JSON. This branch prepares the rule only; no merge, Cloud Manager
+deployment, domain mapping change or live proxy activation was performed
+by this change.
+
 ## SureSmile doctor API proxy
 
 `cdn.yaml` routes only `GET /api/location/doctors` on
