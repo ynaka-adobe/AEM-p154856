@@ -117,7 +117,10 @@ export function projectDealers(data, size) {
   if (source.showLoadMore !== undefined) {
     if (typeof source.showLoadMore !== 'boolean') throw new Error('invalid pagination status');
     result.showLoadMore = source.showLoadMore;
-  } else if (source.Users.length > 0) throw new Error('missing pagination status');
+  } else if (source.Users.length > 0
+    && !(source.totalPages === 1 && source.totalUsers === source.Users.length)) {
+    throw new Error('missing pagination status');
+  }
   if (source.results !== undefined) result.results = source.results;
   return [result];
 }

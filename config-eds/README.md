@@ -57,6 +57,9 @@ totalPages, showLoadMore, results }]`. `Users` retain id, name, address, city,
 state, zip, country, phone, company, latitude, longitude, counter, and optional
 dealerUserID/dealerID. No reviews, Google profile, email, lead or payment fields
 are projected. Membership, row order, coordinate types and totals are preserved.
+The source may omit `showLoadMore` on a complete single-page result, including
+a partial page. The proxy preserves that omission only when `totalPages` is 1
+and `totalUsers` equals the returned dealer count; it does not invent a flag.
 The source does not supply distance; any frontend Haversine distance is an
 **approximate straight-line** label and must not re-filter the source radius.
 

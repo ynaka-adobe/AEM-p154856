@@ -146,6 +146,28 @@ test('invalid ZIP is distinct from a valid empty geographic search', async () =>
   assert.equal((await invalid.json())[0].results, 'ZERO_RESULTS');
 });
 
+test('a complete single-page result may omit showLoadMore without losing dealers or totals', async () => {
+  const partial = { ...envelope()[0], pageSize: 3, totalUsers: 1, totalPages: 1 };
+  delete partial.showLoadMore;
+  const response = await invoke(
+    request('q=50436&maxDistance=300&Group=81&dealersPageSize=3&dealersPageNum=1&model=10L'),
+    async () => sourceResponse([partial]),
+  );
+  assert.equal(response.status, 200);
+  const projected = (await response.json())[0];
+  assert.equal(projected.Users[0].id, dealer.id);
+  assert.equal(projected.totalUsers, 1);
+  assert.equal(projected.totalPages, 1);
+  assert.equal(Object.hasOwn(projected, 'showLoadMore'), false);
+  for (const incomplete of [
+    { ...partial, totalUsers: 2 },
+    { ...partial, totalPages: 2 },
+  ]) {
+    assert.equal((await invoke(request(query.replace('dealersPageSize=2', 'dealersPageSize=3')),
+      async () => sourceResponse([incomplete]))).status, 502);
+  }
+});
+
 test('malformed envelopes, totals, coordinates, content and oversized responses are not empty successes', async () => {
   const invalid = [
     {}, [], [envelope()[0], envelope()[0]],
