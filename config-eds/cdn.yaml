@@ -45,6 +45,15 @@ data:
           type: selectAemOrigin
           originName: edgefunction-visitor-profile
           skipCache: true
+      - name: route-winnebago-dealers
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+            - { reqProperty: originalPath, equals: "/winnebago/dealers.json" }
+        action:
+          type: selectAemOrigin
+          originName: edgefunction-visitor-profile
+          skipCache: true
       # Public doctor search: preserve the path and query string without
       # forwarding demo-site cookies or credentials to SureSmile.
       - name: route-suresmile-doctors
@@ -920,6 +929,19 @@ data:
           - type: set
             reqHeader: x-visitor-profile-country
             value: { reqProperty: clientCountry }
+      - name: strip-winnebago-dealers-host
+        when: "*"
+        actions:
+          - { type: unset, reqHeader: x-winnebago-dealers-host }
+      - name: set-winnebago-dealers-host
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+            - { reqProperty: originalPath, equals: "/winnebago/dealers.json" }
+        actions:
+          - type: set
+            reqHeader: x-winnebago-dealers-host
+            value: { reqProperty: domain }
       - name: strip-guides-answer-host
         when: "*"
         actions:
@@ -997,6 +1019,15 @@ data:
             replacement: ""
   responseTransformations:
     rules:
+      - name: no-store-winnebago-dealers
+        when:
+          allOf:
+            - { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+            - { reqProperty: originalPath, equals: "/winnebago/dealers.json" }
+        actions:
+          - { type: set, respHeader: Cache-Control, value: "private, no-store" }
+          - { type: set, respHeader: Surrogate-Control, value: "no-store" }
+          - { type: set, respHeader: CDN-Cache-Control, value: "no-store" }
       - name: no-store-winnebago-inventory-data
         when:
           allOf:

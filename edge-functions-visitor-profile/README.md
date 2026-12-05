@@ -2,8 +2,10 @@
 
 Independent Fastly JavaScript runtime named **`visitor-profile`**, packaged from
 `edge-functions-visitor-profile`. It replaces the SureSmile-branded function.
-It imports only the native `fastly:geolocation` API and the profile handler.
-There are no XSC, Okta, Adobe Analytics, origin proxy, config-store, secret-store,
+The profile handler uses only the native `fastly:geolocation` API. The same
+secret-free package also dispatches the exact Winnebago dealer-read route to
+an isolated fixed-backend handler, described below.
+There are no XSC, Okta, Adobe Analytics, config-store, secret-store,
 or generated build-environment dependencies. **No `.env` or auth secret is
 required to build this runtime.** Adobe CLI authentication is still required
 to upload it.
@@ -11,7 +13,7 @@ to upload it.
 `../config-eds/edgeFunctions.yaml` registers the function.
 `../config-eds/cdn.yaml` routes the exact `/api/visitor-profile` path on every
 domain served by this shared CDN to `edgefunction-visitor-profile`.
-There is no hostname allowlist. The handler accepts a valid hostname only from
+There is no hostname allowlist for the profile route. The handler accepts a valid hostname only from
 CDN-overwritten metadata. Provider-owned EDS origins outside this CDN are not
 configured by these rules.
 The shared XSC runtime source no longer contains the profile branch.
@@ -35,7 +37,7 @@ The UI path and JSON contract are unchanged:
 }
 ```
 
-GET only, no query parameters, no arbitrary IP lookup. The handler trusts only
+Profile requests are GET only, no query parameters, no arbitrary IP lookup. The handler trusts only
 the CDN-overwritten `x-visitor-profile-host`, `-ip`, and `-country` headers
 derived from platform `domain`, `clientIp`, and `clientCountry`. It never uses
 browser `X-Forwarded-For` / `Fastly-Client-IP` or the function node's address.
@@ -46,7 +48,7 @@ Native IP geolocation may return null; numeric coordinate pairs are range
 checked and labelled `"approximate IP geolocation"`, never GPS or an invented
 accuracy radius. All responses (including errors and unknown routes) are
 private/no-store; CDN routing skips cache. No profile storage, cookies,
-cross-origin grants, third-party lookup, or sensitive logs are added.
+cross-origin grants, third-party lookup, or sensitive logs are added to profile responses.
 Consumers must require explicit profile-purpose consent, clear on withdrawal,
 and never forward these fields to analytics or logs. No frontend, Insights or
 telemetry installation is part of the shared route. SureSmile's existing
@@ -62,6 +64,23 @@ The provider also supports nullable postal code, ASN/network, and connection
 metadata; this endpoint intentionally does not collect or expose those fields.
 
 See [the shared-CDN coverage and rollout boundary](../config-eds/README.md#shared-visitor-profile).
+
+## Winnebago dealer reads
+
+The exact `/winnebago/dealers.json` path uses a separate modular handler only
+when the CDN-overwritten `x-winnebago-dealers-host` is
+`winnebago.xsc.demo.adobe.com`. Other paths and the profile handler are unchanged.
+No visitor IP/geolocation, cookies, sessions, config stores or secrets are used
+by the dealer handler. It sends only `Accept: application/json` to a fixed
+HTTPS backend with Host/SNI/certificate validation for `www.winnebago.com`.
+Browser Authorization, Cookie, Origin and Referer are never forwarded.
+The approved request/query, projection, preview CORS and rollout contract is
+documented in [CDN configuration](../config-eds/README.md#winnebago-dealer-read-proxy).
+
+Upload this package to the existing `visitor-profile` registration before
+deploying the new CDN route. Do not rebuild or upload `xsc-demo-cug` to activate
+dealer reads. The existing shared profile handler and its CDN metadata must
+continue to pass regression checks before and after the package update.
 
 ## Build and package
 

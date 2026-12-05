@@ -119,11 +119,13 @@ class WinnebagoProxyTest < Minitest::Test
     assert status.success?
     current = YAML.safe_load(File.read(File.join(ROOT, 'config-eds/cdn.yaml')))
     current.fetch('data').fetch('originSelectors').fetch('rules')
-           .reject! { |rule| rule['name'] == 'route-winnebago-inventory-data' }
+           .reject! { |rule| %w[route-winnebago-inventory-data route-winnebago-dealers].include?(rule['name']) }
     current.fetch('data').fetch('originSelectors').fetch('origins')
            .reject! { |origin| origin['name'] == 'winnebago-catalog-data' }
     current.fetch('data').fetch('responseTransformations').fetch('rules')
-           .reject! { |rule| rule['name'] == 'no-store-winnebago-inventory-data' }
+           .reject! { |rule| %w[no-store-winnebago-inventory-data no-store-winnebago-dealers].include?(rule['name']) }
+    current.fetch('data').fetch('requestTransformations').fetch('rules')
+           .reject! { |rule| %w[strip-winnebago-dealers-host set-winnebago-dealers-host].include?(rule['name']) }
     assert_equal YAML.safe_load(yaml), current
   end
 end

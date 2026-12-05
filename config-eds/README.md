@@ -5,6 +5,109 @@ configuration pipeline**, automatically triggered by commits to `main` in
 this program. `/config` is for the separate AEM environment
 configuration pipeline; it is not the EDS configuration source.
 
+## Winnebago dealer-read proxy
+
+`https://winnebago.xsc.demo.adobe.com/winnebago/dealers.json` is an anonymous,
+read-only dealer/service/rental search. Only that exact hostname and path
+select the existing secret-free `visitor-profile` runtime. A CDN-overwritten
+host marker prevents cross-site dispatch; browser-supplied copies are stripped
+globally. The existing visitor-profile handler, inventory routes, Parker
+catalog, CUG runtime and shared configuration/secrets are unchanged.
+
+The handler makes a server-side GET to the fixed public source
+`https://www.winnebago.com/Default.aspx?ID=6072`, with no browser Cookie,
+Authorization, Origin or Referer. It manually follows at most one source
+redirect, only to HTTPS `www.winnebago.com` and the observed exact path
+`/1b1f22d1-b3c4-48de-a670-9bd90af9d826`, with no userinfo, custom port or
+fragment. Source-generated redirect queries are preserved. There is no
+generic proxy destination, write API or API key.
+
+### Dealer request contract
+
+Unknown or repeated query keys are 400. The supported parameters are:
+
+| Key | Allowed values |
+| --- | --- |
+| `q` | Required trimmed nonempty printable search, at most 120 characters; no control/format characters |
+| `maxDistance` | Required `50`, `100`, `300` or `650` |
+| `Group` | Required `81` for dealers/service, or `106` for rentals |
+| `vehicleType` | Optional `Motorhomes` or `Towables` |
+| `model` | Optional one or two comma-separated three-character uppercase alphanumeric codes, no duplicates, only Group 81; verified examples `10L`, `105,705` |
+| `motorhomesService` | Optional literal `true`, only Group 81 plus Motorhomes |
+| `towablesService` | Optional literal `true`, only Group 81 plus Towables; exclusive with motorhomesService |
+| `dealersPageSize` | `2`, `3` or `4`; defaults to 4 |
+| `dealersPageNum` | Canonical integer 1 through 1000; defaults to 1 |
+
+The handler fixes `ID=6072` and derives `counter=(page-1)*size`. Callers
+cannot supply ID, counter, groupId, lat/long, `f`, rental, generic service,
+`Service=true`, or an arbitrary target. Group 106 alone selects rental
+membership; never add `rental=true`. Service searches must select Motorhomes
+or Towables and the matching service flag; no ambiguous combined service mode.
+
+GET and HEAD are supported. HEAD validates and reads the same source but has
+no response body. OPTIONS permits only GET/HEAD preflight from the two exact
+preview origins, with no custom request headers other than Accept. Other
+methods return 405 without upstream traffic.
+
+### Dealer response and browser contract
+
+The response preserves the original single-element array envelope:
+`[{ Users, searchLatitude, searchLongitude, city, state, pageSize, totalUsers,
+totalPages, showLoadMore, results }]`. `Users` retain id, name, address, city,
+state, zip, country, phone, company, latitude, longitude, counter, and optional
+dealerUserID/dealerID. No reviews, Google profile, email, lead or payment fields
+are projected. Membership, row order, coordinate types and totals are preserved.
+The source does not supply distance; any frontend Haversine distance is an
+**approximate straight-line** label and must not re-filter the source radius.
+
+An invalid ZIP such as `00000` produces empty search coordinates, Users=[],
+and `results: ZERO_RESULTS`. A valid search with no matching dealers such as
+`96825` at distance 50 has valid coordinates and Users=[]; totals can be absent
+on empty pages. Do not turn malformed data, source failures or network errors
+into empty-success responses. The proxy validates the JSON/page/coordinate
+envelope, limits the source body to 1 MiB and the lookup to 15 seconds. Errors
+are non-2xx JSON: invalid query 400, forbidden origin/preflight 403, method 405,
+source throttling 429, source transport/schema/redirect failure 502, timeout
+504. Logs contain only a fixed failure label, never query or dealer data.
+
+Successes and errors are private/no-store at runtime and CDN. CORS allows
+only `https://main--winnebago--ynaka-adobe.aem.page` and
+`https://main--winnebago--ynaka-adobe.aem.live`, with `Vary: Origin`, no
+credentials and no wildcard. Those preview frontends use the fixed CDN URL;
+the CDN frontend uses `/winnebago/dealers.json` with `credentials: 'omit'`.
+Other origins are rejected. Browser CORS is not authentication.
+
+### Dealer deployment
+
+1. Use the approved isolated acsmarketing CLI context for program 154856's
+   existing `visitor-profile` registration. Build/package from
+   `edge-functions-visitor-profile`, run its tests and upload that package
+   **before** publishing the new CDN route. No secret or `.env` is needed.
+   Do not rebuild `xsc-demo-cug`, copy its sandbox credentials, change global
+   Adobe/GitHub contexts or add a function registration.
+2. With push/deployment approval, make the scoped commit available on main
+   in `ynaka-adobe/AEM-p154856`. Use the existing **Edge Delivery** pipeline
+   **60291285**, program **154856**, source `/config-eds`. It is not the
+   unrelated **AEM Config 60805725** pipeline. Observe automatic Git-change
+   execution before considering a manual run; never trigger a duplicate.
+3. Confirm pipeline completion, then test live read/search errors and both
+   preview CORS origins. Verify the inventory index still has 66 scoped RVs,
+   Parker still has 16 products, and shared profile HEAD still returns its
+   existing 405/private-no-store without collecting visitor data.
+
+```sh
+node --test edge-functions-visitor-profile/test/*.test.mjs
+ruby test/cdn/winnebago-dealers.test.rb
+curl --fail-with-body -sS \
+  'https://winnebago.xsc.demo.adobe.com/winnebago/dealers.json?q=50436&maxDistance=650&Group=81&dealersPageSize=2'
+```
+
+During local implementation, public source reads through this exact handler
+returned 129 dealers, page two Holiday RV/McKee RV, 56 Motorhomes service
+locations, 72 Towables service locations, 5 rental dealers and 9 model-10L
+dealers. These are source snapshots, not hard-coded frontend counts or live
+CDN activation evidence. Runtime upload and CDN deployment must both complete.
+
 ## Winnebago inventory data proxy
 
 Only `GET` or `HEAD` on `winnebago.xsc.demo.adobe.com` for these data paths
