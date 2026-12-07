@@ -1019,6 +1019,10 @@ data:
             replacement: ""
   responseTransformations:
     rules:
+      - name: noindex-winnebago
+        when: { reqProperty: domain, equals: "winnebago.xsc.demo.adobe.com" }
+        actions:
+          - { type: set, respHeader: X-Robots-Tag, value: "noindex, nofollow" }
       - name: no-store-winnebago-dealers
         when:
           allOf:

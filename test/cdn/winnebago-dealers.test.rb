@@ -54,7 +54,7 @@ class WinnebagoDealersCdnTest < Minitest::Test
     {
       'originSelectors' => ['route-winnebago-dealers'],
       'requestTransformations' => ['strip-winnebago-dealers-host', 'set-winnebago-dealers-host'],
-      'responseTransformations' => ['no-store-winnebago-dealers']
+      'responseTransformations' => ['no-store-winnebago-dealers', 'noindex-winnebago']
     }.each do |section, names|
       current.fetch('data').fetch(section).fetch('rules').reject! { |r| names.include?(r['name']) }
     end

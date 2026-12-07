@@ -123,7 +123,7 @@ class WinnebagoProxyTest < Minitest::Test
     current.fetch('data').fetch('originSelectors').fetch('origins')
            .reject! { |origin| origin['name'] == 'winnebago-catalog-data' }
     current.fetch('data').fetch('responseTransformations').fetch('rules')
-           .reject! { |rule| %w[no-store-winnebago-inventory-data no-store-winnebago-dealers].include?(rule['name']) }
+           .reject! { |rule| %w[no-store-winnebago-inventory-data no-store-winnebago-dealers noindex-winnebago].include?(rule['name']) }
     current.fetch('data').fetch('requestTransformations').fetch('rules')
            .reject! { |rule| %w[strip-winnebago-dealers-host set-winnebago-dealers-host].include?(rule['name']) }
     assert_equal YAML.safe_load(yaml), current

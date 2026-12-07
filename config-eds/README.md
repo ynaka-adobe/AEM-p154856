@@ -5,6 +5,15 @@ configuration pipeline**, automatically triggered by commits to `main` in
 this program. `/config` is for the separate AEM environment
 configuration pipeline; it is not the EDS configuration source.
 
+## Winnebago indexing protection
+
+All CDN responses for the exact host `winnebago.xsc.demo.adobe.com` carry
+`X-Robots-Tag: noindex, nofollow`, including content, assets, data, redirects
+and errors. This response-header rule does not apply to other tenants or
+change routing, authentication, Forms, or bot access. Deploy it through the
+existing Edge Delivery configuration pipeline; no runtime upload is needed.
+Search engines must recrawl existing indexed URLs to observe the directive.
+
 ## Winnebago dealer-read proxy
 
 `https://winnebago.xsc.demo.adobe.com/winnebago/dealers.json` is an anonymous,
