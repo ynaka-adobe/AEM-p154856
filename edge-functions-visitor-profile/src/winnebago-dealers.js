@@ -156,6 +156,9 @@ export async function handleDealers(request, fetchOptions = {}, fetchSource = fe
     'x-content-type-options': 'nosniff',
     vary: 'Origin',
   };
+  if (request.headers.get('x-winnebago-dealers-host') === DEALERS_HOST) {
+    headers['x-robots-tag'] = 'noindex, nofollow';
+  }
   const reply = (status, body, extra = {}) => new Response(
     request.method === 'HEAD' || status === 204 ? null : JSON.stringify(body),
     { status, headers: { ...headers, ...extra } },

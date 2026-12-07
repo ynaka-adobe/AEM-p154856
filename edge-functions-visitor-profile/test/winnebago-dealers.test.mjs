@@ -28,6 +28,19 @@ const invoke = (req = request(), source = async () => sourceResponse(), deadline
   req, { backend: 'fixed', cacheOverride: 'pass' }, source, deadline,
 );
 
+test('indexing protection covers trusted Winnebago dealer responses including errors only', async () => {
+  for (const response of [
+    await invoke(),
+    await invoke(request(query + '&ID=6072'), noFetch),
+    await invoke(request(query, {}, 'POST'), noFetch),
+    await invoke(request(), async () => new Response(null, { status: 500 })),
+  ]) assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const untrusted = await invoke(new Request(`${base}?${query}`, {
+    headers: { 'x-forwarded-host': 'winnebago.xsc.demo.adobe.com' },
+  }), noFetch);
+  assert.equal(untrusted.headers.get('x-robots-tag'), null);
+});
+
 test('strict query, fixed source ID, normalized search and derived pagination', () => {
   const { upstream, size } = dealerQuery(new URL(`${base}?q=%2050436%20&maxDistance=650&Group=81&dealersPageSize=2&dealersPageNum=2`));
   assert.equal(size, 2);

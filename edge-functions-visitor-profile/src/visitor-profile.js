@@ -63,23 +63,25 @@ export function visitorProfile(ip, country, geo) {
 export function handleVisitorProfile(request, lookup) {
   const url = new URL(request.url);
   const host = request.headers.get('x-visitor-profile-host');
+  const headers = host === 'winnebago.xsc.demo.adobe.com'
+    ? { ...HEADERS, 'x-robots-tag': 'noindex, nofollow' } : HEADERS;
   if (!validHost(host)) {
     if (url.pathname !== PATH) return null;
     return new Response(JSON.stringify({ error: 'CDN visitor metadata unavailable' }), {
-      status: 503, headers: HEADERS,
+      status: 503, headers,
     });
   }
   if (url.pathname !== PATH) {
-    return new Response(JSON.stringify({ error: 'Not Found' }), { status: 404, headers: HEADERS });
+    return new Response(JSON.stringify({ error: 'Not Found' }), { status: 404, headers });
   }
   if (request.method !== 'GET') {
     return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
-      status: 405, headers: { ...HEADERS, allow: 'GET' },
+      status: 405, headers: { ...headers, allow: 'GET' },
     });
   }
   if (url.search) {
     return new Response(JSON.stringify({ error: 'Query parameters are not supported' }), {
-      status: 400, headers: HEADERS,
+      status: 400, headers,
     });
   }
   const ip = validIp(request.headers.get('x-visitor-profile-ip'));
@@ -92,9 +94,9 @@ export function handleVisitorProfile(request, lookup) {
       // Do not log the address or runtime error (which may contain it).
       console.error('visitor profile: platform geolocation lookup failed');
       return new Response(JSON.stringify({ error: 'Platform geolocation unavailable' }), {
-        status: 503, headers: HEADERS,
+        status: 503, headers,
       });
     }
   }
-  return new Response(JSON.stringify(visitorProfile(ip, country, geo)), { headers: HEADERS });
+  return new Response(JSON.stringify(visitorProfile(ip, country, geo)), { headers });
 }

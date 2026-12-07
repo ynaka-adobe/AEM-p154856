@@ -24,6 +24,22 @@ const noStore = (response) => {
   assert.equal(response.headers.get('access-control-allow-origin'), null);
 };
 
+test('indexing protection uses only the exact CDN-overwritten Winnebago host for successes and errors', () => {
+  for (const [suffix, method, status] of [['', 'GET', 200], ['', 'HEAD', 405], ['?q=1', 'GET', 400]]) {
+    const response = handleVisitorProfile(req({
+      'x-visitor-profile-host': 'winnebago.xsc.demo.adobe.com',
+    }, suffix, method), noLookup);
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  }
+  for (const tenant of hosts) {
+    const response = handleVisitorProfile(req({
+      'x-visitor-profile-host': tenant, 'x-forwarded-host': 'winnebago.xsc.demo.adobe.com',
+    }), noLookup);
+    assert.equal(response.headers.get('x-robots-tag'), null);
+  }
+});
+
 test('only CDN metadata is used, not spoofed forwarding headers or runtime node', async () => {
   const response = handleVisitorProfile(req({
     ...platform, 'fastly-client-ip': '198.51.100.9',

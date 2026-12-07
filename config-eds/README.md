@@ -11,7 +11,11 @@ All CDN responses for the exact host `winnebago.xsc.demo.adobe.com` carry
 `X-Robots-Tag: noindex, nofollow`, including content, assets, data, redirects
 and errors. This response-header rule does not apply to other tenants or
 change routing, authentication, Forms, or bot access. Deploy it through the
-existing Edge Delivery configuration pipeline; no runtime upload is needed.
+existing Edge Delivery configuration pipeline. Edge-function responses bypass
+the CDN response transformation, so the shared `visitor-profile` runtime also
+sets this header for its profile and dealer responses using the exact
+CDN-overwritten Winnebago host markers. That runtime update must be uploaded
+to cover those endpoints; other tenants' runtime headers remain unchanged.
 Search engines must recrawl existing indexed URLs to observe the directive.
 
 ## Winnebago dealer-read proxy
